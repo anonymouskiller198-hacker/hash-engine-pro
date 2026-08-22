@@ -9,9 +9,14 @@ import hashlib
 import os
 import sys
 import time
+import threading
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from itertools import islice
 from pathlib import Path
+
+# Tkinter imports for GUI
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox, scrolledtext
 
 HASH_LENGTH_MAP = {
     32: "md5",
@@ -19,9 +24,6 @@ HASH_LENGTH_MAP = {
     64: "sha256",
     128: "sha512",
 }
-
-class CustomHelpFormatter(argparse.RawDescriptionHelpFormatter, argparse.ArgumentDefaultsHelpFormatter):
-    pass
 
 def generate_mutations(word: str) -> list[str]:
     """Applies rule-based transformations to candidate words."""
@@ -80,26 +82,27 @@ def run_cracker(
     salt_pos: str = "suffix",
     mutate: bool = False,
     chunk_size: int = 10000,
-    workers: int | None = None
+    workers: int | None = None,
+    log_callback=print
 ):
     target_hash = target_hash.strip().lower()
     algo = HASH_LENGTH_MAP.get(len(target_hash))
 
     if not algo:
-        print("\n[!] Error: Unsupported hash length or unknown algorithm.")
+        log_callback("[!] Error: Unsupported hash length or unknown algorithm.")
         return
 
     cpu_count = workers or os.cpu_count() or 4
-    print("\n" + "=" * 60)
-    print("  HASH ENGINE PRO - RUNTIME STATUS")
-    print("  Author: anonymouskiller198")
-    print("=" * 60)
-    print(f"[*] Target Hash   : {target_hash}")
-    print(f"[*] Algorithm     : {algo.upper()}")
-    print(f"[*] Salt           : '{salt}' ({salt_pos})" if salt else "[*] Salt           : Disabled")
-    print(f"[*] Mutations      : {'Enabled' if mutate else 'Disabled'}")
-    print(f"[*] CPU Cores      : {cpu_count}")
-    print("-" * 60)
+    log_callback("=" * 60)
+    log_callback("  HASH ENGINE PRO - RUNTIME STATUS")
+    log_callback("  Author: anonymouskiller198")
+    log_callback("=" * 60)
+    log_callback(f"[*] Target Hash   : {target_hash}")
+    log_callback(f"[*] Algorithm     : {algo.upper()}")
+    log_callback(f"[*] Salt           : '{salt}' ({salt_pos})" if salt else "[*] Salt           : Disabled")
+    log_callback(f"[*] Mutations      : {'Enabled' if mutate else 'Disabled'}")
+    log_callback(f"[*] CPU Cores      : {cpu_count}")
+    log_callback("-" * 60)
 
     start_time = time.perf_counter()
     total_hashes = 0
@@ -135,90 +138,205 @@ def run_cracker(
     elapsed = time.perf_counter() - start_time
     hashes_per_sec = total_hashes / elapsed if elapsed > 0 else total_hashes
 
-    print("-" * 60)
-    print(f"[*] Time Elapsed   : {elapsed:.2f} seconds")
-    print(f"[*] Total Hashes   : {total_hashes:,}")
-    print(f"[*] Hash Speed     : {hashes_per_sec:,.2f} H/s")
-    print("=" * 60)
+    log_callback("-" * 60)
+    log_callback(f"[*] Time Elapsed   : {elapsed:.2f} seconds")
+    log_callback(f"[*] Total Hashes   : {total_hashes:,}")
+    log_callback(f"[*] Hash Speed     : {hashes_per_sec:,.2f} H/s")
+    log_callback("=" * 60)
 
     if cracked_plaintext:
-        print(f"\n[+] SUCCESS! Hash Cracked: '{cracked_plaintext}'\n")
+        log_callback(f"\n[+] SUCCESS! Hash Cracked: '{cracked_plaintext}'\n")
     else:
-        print("\n[-] FAILED: Password not found in wordlist.\n")
+        log_callback("\n[-] FAILED: Password not found in wordlist.\n")
 
-def interactive_wizard():
-    """Guided interactive UI for users launching without CLI arguments."""
-    print("=" * 66)
-    print("  HASH ENGINE PRO v1.0 - Interactive Wizard (Full Assist)")
-    print("  Author: anonymouskiller198")
-    print("=" * 66)
-    print("[!] No command-line arguments detected. Launching interactive setup...\n")
 
-    # Step 1: Input Hash
-    while True:
-        target_hash = input("[?] Enter target hash string: ").strip()
+# ==============================================================================
+# GRAPHICAL USER INTERFACE (Tkinter Dark Modern UI)
+# ==============================================================================
+
+class HashEngineGUI(tk.Tk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("Hash Engine Pro v1.0 — anonymouskiller198")
+        self.geometry("820x680")
+        self.minsize(780, 620)
+
+        # Color Palette (Dark Dracula / Cyber Theme)
+        self.BG_COLOR = "#0f172a"        # Dark slate blue
+        self.PANEL_BG = "#1e293b"        # Card background
+        self.TEXT_COLOR = "#f8fafc"      # White
+        self.ACCENT_COLOR = "#38bdf8"    # Electric Cyan
+        self.SUCCESS_COLOR = "#4ade80"   # Bright Green
+        self.MUTED_COLOR = "#94a3b8"     # Muted Gray
+        self.ENTRY_BG = "#020617"        # Dark input fields
+        self.BTN_BG = "#0284c7"          # Primary Button
+
+        self.configure(bg=self.BG_COLOR)
+
+        self.setup_ui()
+
+    def setup_ui(self):
+        # Header Banner
+        header_frame = tk.Frame(self, bg=self.PANEL_BG, pady=15, padx=20)
+        header_frame.pack(fill="x", side="top")
+
+        title_lbl = tk.Label(
+            header_frame,
+            text="⚡ HASH ENGINE PRO",
+            font=("Segoe UI", 18, "bold"),
+            fg=self.ACCENT_COLOR,
+            bg=self.PANEL_BG
+        )
+        title_lbl.pack(anchor="w")
+
+        subtitle_lbl = tk.Label(
+            header_frame,
+            text="High-Performance Multi-Core Cryptographic Audit Suite | Author: anonymouskiller198",
+            font=("Segoe UI", 9),
+            fg=self.MUTED_COLOR,
+            bg=self.PANEL_BG
+        )
+        subtitle_lbl.pack(anchor="w", pady=(2, 0))
+
+        # Main Scrollable Form Panel
+        form_frame = tk.Frame(self, bg=self.BG_COLOR, padx=20, pady=15)
+        form_frame.pack(fill="x")
+
+        # 1. Target Hash Input
+        tk.Label(form_frame, text="Target Hash String:", font=("Segoe UI", 10, "bold"), fg=self.TEXT_COLOR, bg=self.BG_COLOR).grid(row=0, column=0, sticky="w", pady=(5, 2))
+        self.hash_entry = tk.Entry(form_frame, font=("Consolas", 11), bg=self.ENTRY_BG, fg="#38bdf8", insertbackground="white", relief="flat", highlightthickness=1, highlightbackground=self.MUTED_COLOR)
+        self.hash_entry.grid(row=1, column=0, columnspan=2, sticky="ew", ipady=6, pady=(0, 10))
+        self.hash_entry.bind("<KeyRelease>", self.on_hash_type)
+
+        self.algo_badge = tk.Label(form_frame, text="Auto-Detecting Algo...", font=("Segoe UI", 9, "bold"), fg=self.MUTED_COLOR, bg=self.BG_COLOR)
+        self.algo_badge.grid(row=0, column=1, sticky="e")
+
+        # 2. Wordlist Selection
+        tk.Label(form_frame, text="Wordlist Dictionary File:", font=("Segoe UI", 10, "bold"), fg=self.TEXT_COLOR, bg=self.BG_COLOR).grid(row=2, column=0, sticky="w", pady=(5, 2))
+        
+        wlist_inner_frame = tk.Frame(form_frame, bg=self.BG_COLOR)
+        wlist_inner_frame.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+
+        self.wordlist_entry = tk.Entry(wlist_inner_frame, font=("Segoe UI", 10), bg=self.ENTRY_BG, fg=self.TEXT_COLOR, insertbackground="white", relief="flat", highlightthickness=1, highlightbackground=self.MUTED_COLOR)
+        self.wordlist_entry.pack(side="left", fill="x", expand=True, ipady=5)
+
+        browse_btn = tk.Button(wlist_inner_frame, text="Browse File", font=("Segoe UI", 9, "bold"), bg=self.PANEL_BG, fg=self.TEXT_COLOR, activebackground=self.ACCENT_COLOR, relief="flat", padx=12, command=self.browse_wordlist)
+        browse_btn.pack(side="right", padx=(8, 0))
+
+        # 3. Options Grid (Salt, Mutations, CPU Cores)
+        opts_frame = tk.Frame(form_frame, bg=self.PANEL_BG, padx=12, pady=12)
+        opts_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=5)
+
+        # Salt Text
+        tk.Label(opts_frame, text="Salt Value:", font=("Segoe UI", 9, "bold"), fg=self.TEXT_COLOR, bg=self.PANEL_BG).grid(row=0, column=0, sticky="w")
+        self.salt_entry = tk.Entry(opts_frame, font=("Segoe UI", 9), bg=self.ENTRY_BG, fg=self.TEXT_COLOR, insertbackground="white", relief="flat", width=18)
+        self.salt_entry.grid(row=0, column=1, sticky="w", padx=(5, 15), ipady=3)
+
+        # Salt Pos
+        tk.Label(opts_frame, text="Position:", font=("Segoe UI", 9, "bold"), fg=self.TEXT_COLOR, bg=self.PANEL_BG).grid(row=0, column=2, sticky="w")
+        self.salt_pos_var = tk.StringVar(value="suffix")
+        pos_dropdown = ttk.Combobox(opts_frame, textvariable=self.salt_pos_var, values=["suffix", "prefix"], state="readonly", width=8)
+        pos_dropdown.grid(row=0, column=3, sticky="w", padx=(5, 15))
+
+        # Mutations Checkbox
+        self.mutate_var = tk.BooleanVar(value=False)
+        mutate_chk = tk.Checkbutton(opts_frame, text="Rule Mutations (-m)", variable=self.mutate_var, font=("Segoe UI", 9, "bold"), fg=self.TEXT_COLOR, bg=self.PANEL_BG, selectcolor=self.ENTRY_BG, activebackground=self.PANEL_BG, activeforeground=self.TEXT_COLOR)
+        mutate_chk.grid(row=0, column=4, sticky="w")
+
+        form_frame.columnconfigure(0, weight=1)
+
+        # Start Execution Button
+        self.run_btn = tk.Button(
+            self,
+            text="🚀 START CRACKING ENGINE",
+            font=("Segoe UI", 11, "bold"),
+            bg=self.BTN_BG,
+            fg="white",
+            activebackground=self.ACCENT_COLOR,
+            relief="flat",
+            pady=8,
+            command=self.start_cracking_thread
+        )
+        self.run_btn.pack(fill="x", padx=20, pady=(5, 10))
+
+        # Output Log Box (Terminal Style)
+        log_frame = tk.Frame(self, bg=self.BG_COLOR, padx=20, pady=(0, 15))
+        log_frame.pack(fill="both", expand=True)
+
+        tk.Label(log_frame, text="Execution Terminal Output:", font=("Segoe UI", 9, "bold"), fg=self.MUTED_COLOR, bg=self.BG_COLOR).pack(anchor="w", pady=(0, 4))
+
+        self.log_text = scrolledtext.ScrolledText(
+            log_frame,
+            font=("Consolas", 10),
+            bg="#020617",
+            fg="#4ade80",
+            insertbackground="white",
+            relief="flat",
+            wrap="word"
+        )
+        self.log_text.pack(fill="both", expand=True)
+        self.log("[+] GUI Ready. Enter target hash and select wordlist to launch...\n")
+
+    def browse_wordlist(self):
+        filename = filedialog.askopenfilename(title="Select Wordlist File", filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")])
+        if filename:
+            self.wordlist_entry.delete(0, tk.END)
+            self.wordlist_entry.insert(0, filename)
+
+    def on_hash_type(self, event=None):
+        val = self.hash_entry.get().strip().lower()
+        algo = HASH_LENGTH_MAP.get(len(val))
+        if algo:
+            self.algo_badge.config(text=f"Detected: {algo.upper()}", fg=self.SUCCESS_COLOR)
+        elif len(val) == 0:
+            self.algo_badge.config(text="Auto-Detecting Algo...", fg=self.MUTED_COLOR)
+        else:
+            self.algo_badge.config(text=f"Unknown Length ({len(val)} chars)", fg="#ef4444")
+
+    def log(self, text: str):
+        self.log_text.insert(tk.END, text + "\n")
+        self.log_text.see(tk.END)
+
+    def start_cracking_thread(self):
+        target_hash = self.hash_entry.get().strip()
+        wordlist_str = self.wordlist_entry.get().strip()
+
         if not target_hash:
-            print("[!] Target hash cannot be empty.\n")
-            continue
-        algo = HASH_LENGTH_MAP.get(len(target_hash.lower()))
-        if not algo:
-            print(f"[!] Invalid hash length ({len(target_hash)} hex chars). Supported: MD5 (32), SHA1 (40), SHA256 (64), SHA512 (128).\n")
-            continue
-        print(f"[+] Detected Algorithm: {algo.upper()}\n")
-        break
+            messagebox.showerror("Input Error", "Please provide a target hash string.")
+            return
 
-    # Step 2: Input Wordlist
-    while True:
-        wlist_str = input("[?] Enter path to wordlist file (e.g. passwords.txt): ").strip()
-        wordlist_path = Path(wlist_str)
-        if not wordlist_path.exists() or not wordlist_path.is_file():
-            print(f"[!] File not found: '{wlist_str}'. Please check path and try again.\n")
-            continue
-        break
+        if not wordlist_str or not Path(wordlist_str).exists():
+            messagebox.showerror("File Error", "The specified wordlist file does not exist.")
+            return
 
-    # Step 3: Salting Options
-    salt = ""
-    salt_pos = "suffix"
-    use_salt = input("\n[?] Do you want to apply a cryptographic salt? (y/N): ").strip().lower()
-    if use_salt in ["y", "yes"]:
-        salt = input("    -> Enter salt string: ").strip()
-        pos_choice = input("    -> Position (1: Suffix [word+salt], 2: Prefix [salt+word]) [Default: 1]: ").strip()
-        if pos_choice == "2":
-            salt_pos = "prefix"
+        self.run_btn.config(state="disabled", bg=self.MUTED_COLOR, text="⚡ ENGINE RUNNING...")
+        self.log_text.delete("1.0", tk.END)
 
-    # Step 4: Rule-based Mutations
-    use_mutate = input("\n[?] Enable rule-based candidate mutations? (y/N): ").strip().lower()
-    mutate = use_mutate in ["y", "yes"]
+        salt = self.salt_entry.get().strip()
+        salt_pos = self.salt_pos_var.get()
+        mutate = self.mutate_var.get()
 
-    # Step 5: Advanced Performance Setup
-    workers = None
-    chunk_size = 10000
-    custom_perf = input("\n[?] Custom hardware performance tuning? (y/N): ").strip().lower()
-    if custom_perf in ["y", "yes"]:
-        try:
-            proc_in = input(f"    -> CPU Process Workers [Default: All {os.cpu_count() or 4} Cores]: ").strip()
-            if proc_in:
-                workers = int(proc_in)
-            chunk_in = input("    -> Chunk Batch Size [Default: 10000]: ").strip()
-            if chunk_in:
-                chunk_size = int(chunk_in)
-        except ValueError:
-            print("[!] Invalid numeric input. Reverting to optimized default settings.")
+        def worker():
+            run_cracker(
+                target_hash=target_hash,
+                wordlist_path=Path(wordlist_str),
+                salt=salt,
+                salt_pos=salt_pos,
+                mutate=mutate,
+                log_callback=self.log
+            )
+            self.run_btn.config(state="normal", bg=self.BTN_BG, text="🚀 START CRACKING ENGINE")
 
-    print("\n[*] Launching Hash Engine Pro...")
-    run_cracker(
-        target_hash=target_hash,
-        wordlist_path=wordlist_path,
-        salt=salt,
-        salt_pos=salt_pos,
-        mutate=mutate,
-        chunk_size=chunk_size,
-        workers=workers
-    )
+        threading.Thread(target=worker, daemon=True).start()
+
+def launch_gui():
+    app = HashEngineGUI()
+    app.mainloop()
 
 def main():
     if len(sys.argv) == 1:
-        interactive_wizard()
+        launch_gui()
         return
 
     usage_banner = """
@@ -226,48 +344,27 @@ def main():
   Hash Engine Pro - High-Performance Multi-Core Hash Cracker
   Developed by: anonymouskiller198
 ====================================================================
-Supported Algorithms: MD5 (32 hex), SHA1 (40 hex), SHA256 (64 hex), SHA512 (128 hex)
-"""
-
-    examples_text = """
-EXEMPLARY USAGE & COMMANDS:
-
-  1. Interactive Assist Mode (No arguments):
-     python hash_engine_pro.py
-
-  2. Basic Hash Crack:
-     python hash_engine_pro.py 5f4dcc3b5aa765d61d8327deb882cf99 -w rockyou.txt
-
-  3. Salted Hash Crack:
-     python hash_engine_pro.py <HASH> -w rockyou.txt -s "secret123" --salt-pos suffix
-
-  4. Advanced Rule-Based Mutations:
-     python hash_engine_pro.py <HASH> -w wordlist.txt -m
 """
 
     parser = argparse.ArgumentParser(
         prog="hash_engine_pro.py",
         description=usage_banner,
-        epilog=examples_text,
-        formatter_class=CustomHelpFormatter,
         add_help=True
     )
 
-    parser.add_argument("hash", type=str, help="Target hex hash string to crack")
-    parser.add_argument("-w", "--wordlist", type=Path, required=True, metavar="PATH", help="Path to wordlist file")
-
-    salt_group = parser.add_argument_group("Salting Options")
-    salt_group.add_argument("-s", "--salt", type=str, default="", metavar="STRING", help="Salt string")
-    salt_group.add_argument("--salt-pos", choices=["prefix", "suffix"], default="suffix", help="Salt position")
-
-    mutation_group = parser.add_argument_group("Mutation Options")
-    mutation_group.add_argument("-m", "--mutate", action="store_true", help="Enable word mutations")
-
-    performance_group = parser.add_argument_group("Performance Options")
-    performance_group.add_argument("-c", "--chunk-size", type=int, default=10000, metavar="INT", help="Chunk size per batch")
-    performance_group.add_argument("-p", "--processes", type=int, default=None, metavar="INT", help="Number of CPU process workers")
+    parser.add_argument("hash", nargs="?", type=str, help="Target hex hash string to crack")
+    parser.add_argument("-w", "--wordlist", type=Path, metavar="PATH", help="Path to wordlist file")
+    parser.add_argument("-s", "--salt", type=str, default="", metavar="STRING", help="Salt string")
+    parser.add_argument("--salt-pos", choices=["prefix", "suffix"], default="suffix", help="Salt position")
+    parser.add_argument("-m", "--mutate", action="store_true", help="Enable word mutations")
+    parser.add_argument("-c", "--chunk-size", type=int, default=10000, metavar="INT", help="Chunk size per batch")
+    parser.add_argument("-p", "--processes", type=int, default=None, metavar="INT", help="Number of CPU process workers")
 
     args = parser.parse_args()
+
+    if not args.hash or not args.wordlist:
+        launch_gui()
+        return
 
     if not args.wordlist.exists():
         parser.error(f"Wordlist file not found: {args.wordlist}")
@@ -284,4 +381,4 @@ EXEMPLARY USAGE & COMMANDS:
 
 if __name__ == "__main__":
     main()
-                                     
+    
