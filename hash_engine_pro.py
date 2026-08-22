@@ -177,12 +177,16 @@ def interactive_wizard():
         print(f"[+] Detected Algorithm: {algo.upper()}")
         break
 
-    # Step 2: Input Wordlist
+    # Step 2: Input Wordlist Name (Assumes current directory)
     while True:
-        wlist_str = input("\n[?] Enter path to wordlist file (e.g. passwords.txt): ").strip()
-        wordlist_path = Path(wlist_str)
+        wlist_name = input("\n[?] Enter wordlist file name (e.g. passwords.txt or rockyou.txt): ").strip()
+        if not wlist_name:
+            print("[!] File name cannot be empty.")
+            continue
+        
+        wordlist_path = Path.cwd() / wlist_name
         if not wordlist_path.exists() or not wordlist_path.is_file():
-            print(f"[!] File not found: '{wlist_str}'. Check the path and try again.")
+            print(f"[!] File '{wlist_name}' not found in current folder ({Path.cwd()}). Please check the file name.")
             continue
         break
 
@@ -261,7 +265,7 @@ if GUI_AVAILABLE:
             self.algo_badge = tk.Label(form_frame, text="Auto-Detecting Algo...", font=("Segoe UI", 9, "bold"), fg=self.MUTED_COLOR, bg=self.BG_COLOR)
             self.algo_badge.grid(row=0, column=1, sticky="e")
 
-            tk.Label(form_frame, text="Wordlist Dictionary File:", font=("Segoe UI", 10, "bold"), fg=self.TEXT_COLOR, bg=self.BG_COLOR).grid(row=2, column=0, sticky="w", pady=(5, 2))
+            tk.Label(form_frame, text="Wordlist File Name:", font=("Segoe UI", 10, "bold"), fg=self.TEXT_COLOR, bg=self.BG_COLOR).grid(row=2, column=0, sticky="w", pady=(5, 2))
             
             wlist_inner_frame = tk.Frame(form_frame, bg=self.BG_COLOR)
             wlist_inner_frame.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(0, 10))
