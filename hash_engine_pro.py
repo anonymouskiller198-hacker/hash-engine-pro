@@ -86,11 +86,11 @@ def run_cracker(
     algo = HASH_LENGTH_MAP.get(len(target_hash))
 
     if not algo:
-        print("[!] Error: Unsupported hash length.")
+        print("\n[!] Error: Unsupported hash length or unknown algorithm.")
         return
 
     cpu_count = workers or os.cpu_count() or 4
-    print("=" * 60)
+    print("\n" + "=" * 60)
     print("  HASH ENGINE PRO - RUNTIME STATUS")
     print("  Author: anonymouskiller198")
     print("=" * 60)
@@ -142,11 +142,85 @@ def run_cracker(
     print("=" * 60)
 
     if cracked_plaintext:
-        print(f"[+] SUCCESS! Hash Cracked: '{cracked_plaintext}'")
+        print(f"\n[+] SUCCESS! Hash Cracked: '{cracked_plaintext}'\n")
     else:
-        print("[-] FAILED: Password not found in wordlist.")
+        print("\n[-] FAILED: Password not found in wordlist.\n")
+
+def interactive_wizard():
+    """Guided interactive UI for users launching without CLI arguments."""
+    print("=" * 66)
+    print("  HASH ENGINE PRO v1.0 - Interactive Wizard (Full Assist)")
+    print("  Author: anonymouskiller198")
+    print("=" * 66)
+    print("[!] No command-line arguments detected. Launching interactive setup...\n")
+
+    # Step 1: Input Hash
+    while True:
+        target_hash = input("[?] Enter target hash string: ").strip()
+        if not target_hash:
+            print("[!] Target hash cannot be empty.\n")
+            continue
+        algo = HASH_LENGTH_MAP.get(len(target_hash.lower()))
+        if not algo:
+            print(f"[!] Invalid hash length ({len(target_hash)} hex chars). Supported: MD5 (32), SHA1 (40), SHA256 (64), SHA512 (128).\n")
+            continue
+        print(f"[+] Detected Algorithm: {algo.upper()}\n")
+        break
+
+    # Step 2: Input Wordlist
+    while True:
+        wlist_str = input("[?] Enter path to wordlist file (e.g. passwords.txt): ").strip()
+        wordlist_path = Path(wlist_str)
+        if not wordlist_path.exists() or not wordlist_path.is_file():
+            print(f"[!] File not found: '{wlist_str}'. Please check path and try again.\n")
+            continue
+        break
+
+    # Step 3: Salting Options
+    salt = ""
+    salt_pos = "suffix"
+    use_salt = input("\n[?] Do you want to apply a cryptographic salt? (y/N): ").strip().lower()
+    if use_salt in ["y", "yes"]:
+        salt = input("    -> Enter salt string: ").strip()
+        pos_choice = input("    -> Position (1: Suffix [word+salt], 2: Prefix [salt+word]) [Default: 1]: ").strip()
+        if pos_choice == "2":
+            salt_pos = "prefix"
+
+    # Step 4: Rule-based Mutations
+    use_mutate = input("\n[?] Enable rule-based candidate mutations? (y/N): ").strip().lower()
+    mutate = use_mutate in ["y", "yes"]
+
+    # Step 5: Advanced Performance Setup
+    workers = None
+    chunk_size = 10000
+    custom_perf = input("\n[?] Custom hardware performance tuning? (y/N): ").strip().lower()
+    if custom_perf in ["y", "yes"]:
+        try:
+            proc_in = input(f"    -> CPU Process Workers [Default: All {os.cpu_count() or 4} Cores]: ").strip()
+            if proc_in:
+                workers = int(proc_in)
+            chunk_in = input("    -> Chunk Batch Size [Default: 10000]: ").strip()
+            if chunk_in:
+                chunk_size = int(chunk_in)
+        except ValueError:
+            print("[!] Invalid numeric input. Reverting to optimized default settings.")
+
+    print("\n[*] Launching Hash Engine Pro...")
+    run_cracker(
+        target_hash=target_hash,
+        wordlist_path=wordlist_path,
+        salt=salt,
+        salt_pos=salt_pos,
+        mutate=mutate,
+        chunk_size=chunk_size,
+        workers=workers
+    )
 
 def main():
+    if len(sys.argv) == 1:
+        interactive_wizard()
+        return
+
     usage_banner = """
 ====================================================================
   Hash Engine Pro - High-Performance Multi-Core Hash Cracker
@@ -158,13 +232,16 @@ Supported Algorithms: MD5 (32 hex), SHA1 (40 hex), SHA256 (64 hex), SHA512 (128 
     examples_text = """
 EXEMPLARY USAGE & COMMANDS:
 
-  1. Basic Hash Crack (Auto-detects algorithm from hex length):
+  1. Interactive Assist Mode (No arguments):
+     python hash_engine_pro.py
+
+  2. Basic Hash Crack:
      python hash_engine_pro.py 5f4dcc3b5aa765d61d8327deb882cf99 -w rockyou.txt
 
-  2. Salted Hash Crack (Appends salt "secret123" to wordlist candidates):
+  3. Salted Hash Crack:
      python hash_engine_pro.py <HASH> -w rockyou.txt -s "secret123" --salt-pos suffix
 
-  3. Advanced Rule-Based Mutations (Toggles case, appends symbols/numbers):
+  4. Advanced Rule-Based Mutations:
      python hash_engine_pro.py <HASH> -w wordlist.txt -m
 """
 
@@ -207,3 +284,4 @@ EXEMPLARY USAGE & COMMANDS:
 
 if __name__ == "__main__":
     main()
+                                     
