@@ -20,7 +20,7 @@ Standard library only (Zero third-party pip packages required for runtime)
 Setup
 # Clone the repository
 git clone https://github.com/anonymouskiller198/hash-engine-pro.git
-cd hash-engine-pro
+ cd hash-engine-pro
 
 # Verify installation & view help screen
 python hash_engine_pro.py -h
